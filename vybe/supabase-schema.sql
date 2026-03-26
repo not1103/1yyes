@@ -1,6 +1,6 @@
 -- ============================================================
 -- Vybe Social App — Supabase Database Schema
--- Run this in the Supabase SQL Editor to set up your backend.
+-- Safe to re-run: uses IF NOT EXISTS and DROP POLICY IF EXISTS
 -- ============================================================
 
 -- 1. Profiles (extends Supabase auth.users)
@@ -19,8 +19,12 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 );
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON public.profiles;
 CREATE POLICY "Public profiles are viewable by everyone"
   ON public.profiles FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE USING (auth.uid() = id);
 
@@ -56,10 +60,16 @@ CREATE TABLE IF NOT EXISTS public.posts (
 );
 
 ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Posts are viewable by everyone" ON public.posts;
 CREATE POLICY "Posts are viewable by everyone"
   ON public.posts FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Users can insert own posts" ON public.posts;
 CREATE POLICY "Users can insert own posts"
   ON public.posts FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own posts" ON public.posts;
 CREATE POLICY "Users can delete own posts"
   ON public.posts FOR DELETE USING (auth.uid() = user_id);
 
@@ -73,10 +83,16 @@ CREATE TABLE IF NOT EXISTS public.likes (
 );
 
 ALTER TABLE public.likes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Likes are viewable by everyone" ON public.likes;
 CREATE POLICY "Likes are viewable by everyone"
   ON public.likes FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Users can insert own likes" ON public.likes;
 CREATE POLICY "Users can insert own likes"
   ON public.likes FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own likes" ON public.likes;
 CREATE POLICY "Users can delete own likes"
   ON public.likes FOR DELETE USING (auth.uid() = user_id);
 
@@ -108,10 +124,16 @@ CREATE TABLE IF NOT EXISTS public.comments (
 );
 
 ALTER TABLE public.comments ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Comments are viewable by everyone" ON public.comments;
 CREATE POLICY "Comments are viewable by everyone"
   ON public.comments FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Users can insert own comments" ON public.comments;
 CREATE POLICY "Users can insert own comments"
   ON public.comments FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own comments" ON public.comments;
 CREATE POLICY "Users can delete own comments"
   ON public.comments FOR DELETE USING (auth.uid() = user_id);
 
@@ -125,10 +147,16 @@ CREATE TABLE IF NOT EXISTS public.follows (
 );
 
 ALTER TABLE public.follows ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Follows are viewable by everyone" ON public.follows;
 CREATE POLICY "Follows are viewable by everyone"
   ON public.follows FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Users can follow" ON public.follows;
 CREATE POLICY "Users can follow"
   ON public.follows FOR INSERT WITH CHECK (auth.uid() = follower_id);
+
+DROP POLICY IF EXISTS "Users can unfollow" ON public.follows;
 CREATE POLICY "Users can unfollow"
   ON public.follows FOR DELETE USING (auth.uid() = follower_id);
 
@@ -182,8 +210,12 @@ CREATE TABLE IF NOT EXISTS public.stories (
 );
 
 ALTER TABLE public.stories ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Stories are viewable by everyone" ON public.stories;
 CREATE POLICY "Stories are viewable by everyone"
   ON public.stories FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Users can insert own stories" ON public.stories;
 CREATE POLICY "Users can insert own stories"
   ON public.stories FOR INSERT WITH CHECK (auth.uid() = user_id);
 
