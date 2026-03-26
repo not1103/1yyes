@@ -1,6 +1,7 @@
 -- ============================================================
 -- Vybe Social App — Supabase Database Schema
 -- Safe to re-run: uses IF NOT EXISTS and DROP POLICY IF EXISTS
+-- Compatible with Supabase SQL Editor (no escaped $$)
 -- ============================================================
 
 -- 1. Profiles (extends Supabase auth.users)
@@ -27,24 +28,6 @@ CREATE POLICY "Public profiles are viewable by everyone"
 DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE USING (auth.uid() = id);
-
--- Auto-create profile on sign up
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
-BEGIN
-  INSERT INTO public.profiles (id, username)
-  VALUES (
-    NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'username', 'user_' || LEFT(NEW.id::text, 8))
-  );
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
 -- 2. Posts
 CREATE TABLE IF NOT EXISTS public.posts (
@@ -96,24 +79,6 @@ DROP POLICY IF EXISTS "Users can delete own likes" ON public.likes;
 CREATE POLICY "Users can delete own likes"
   ON public.likes FOR DELETE USING (auth.uid() = user_id);
 
--- Auto-update likes_count
-CREATE OR REPLACE FUNCTION public.update_likes_count()
-RETURNS TRIGGER AS $$
-BEGIN
-  IF TG_OP = 'INSERT' THEN
-    UPDATE public.posts SET likes_count = likes_count + 1 WHERE id = NEW.post_id;
-  ELSIF TG_OP = 'DELETE' THEN
-    UPDATE public.posts SET likes_count = likes_count - 1 WHERE id = OLD.post_id;
-  END IF;
-  RETURN NULL;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-DROP TRIGGER IF EXISTS on_like_change ON public.likes;
-CREATE TRIGGER on_like_change
-  AFTER INSERT OR DELETE ON public.likes
-  FOR EACH ROW EXECUTE FUNCTION public.update_likes_count();
-
 -- 4. Comments
 CREATE TABLE IF NOT EXISTS public.comments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -160,44 +125,6 @@ DROP POLICY IF EXISTS "Users can unfollow" ON public.follows;
 CREATE POLICY "Users can unfollow"
   ON public.follows FOR DELETE USING (auth.uid() = follower_id);
 
--- Auto-update follower/following counts
-CREATE OR REPLACE FUNCTION public.update_follow_counts()
-RETURNS TRIGGER AS $$
-BEGIN
-  IF TG_OP = 'INSERT' THEN
-    UPDATE public.profiles SET following_count = following_count + 1 WHERE id = NEW.follower_id;
-    UPDATE public.profiles SET followers_count = followers_count + 1 WHERE id = NEW.following_id;
-  ELSIF TG_OP = 'DELETE' THEN
-    UPDATE public.profiles SET following_count = following_count - 1 WHERE id = OLD.follower_id;
-    UPDATE public.profiles SET followers_count = followers_count - 1 WHERE id = OLD.following_id;
-  END IF;
-  RETURN NULL;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-DROP TRIGGER IF EXISTS on_follow_change ON public.follows;
-CREATE TRIGGER on_follow_change
-  AFTER INSERT OR DELETE ON public.follows
-  FOR EACH ROW EXECUTE FUNCTION public.update_follow_counts();
-
--- Auto-update posts_count
-CREATE OR REPLACE FUNCTION public.update_posts_count()
-RETURNS TRIGGER AS $$
-BEGIN
-  IF TG_OP = 'INSERT' THEN
-    UPDATE public.profiles SET posts_count = posts_count + 1 WHERE id = NEW.user_id;
-  ELSIF TG_OP = 'DELETE' THEN
-    UPDATE public.profiles SET posts_count = posts_count - 1 WHERE id = OLD.user_id;
-  END IF;
-  RETURN NULL;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-DROP TRIGGER IF EXISTS on_post_change ON public.posts;
-CREATE TRIGGER on_post_change
-  AFTER INSERT OR DELETE ON public.posts
-  FOR EACH ROW EXECUTE FUNCTION public.update_posts_count();
-
 -- 6. Stories
 CREATE TABLE IF NOT EXISTS public.stories (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -219,7 +146,7 @@ DROP POLICY IF EXISTS "Users can insert own stories" ON public.stories;
 CREATE POLICY "Users can insert own stories"
   ON public.stories FOR INSERT WITH CHECK (auth.uid() = user_id);
 
--- 7. Feed view (posts from followed users + own posts)
+-- 7. Feed view
 CREATE OR REPLACE VIEW public.feed_posts AS
 SELECT
   p.*,
@@ -227,6 +154,3 @@ SELECT
   pr.avatar_url AS user_avatar_url
 FROM public.posts p
 JOIN public.profiles pr ON pr.id = p.user_id;
-
--- Storage bucket for post images
--- (Run this via Supabase Dashboard > Storage > Create Bucket named "posts", set to public)
