@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Vybe",
+    "slug": "vybe",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "vybe",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#E1306C"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.vybe.social",
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E1306C"
+      },
+      "package": "com.vybe.social"
+    },
+    "plugins": [
+      "expo-apple-authentication",
+      "expo-web-browser"
+    ]
+  }
+}
